@@ -17,7 +17,7 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: fishman/sync-dot-project@8b720570edfad71fb21bb4f31b063c41a02f8332 # master, no release yet
+      - uses: fishman/sync-dot-project@8b720570edfad71fb21bb4f31b063c41a02f8332 # v1.0.0
         with:
           config: sync-dot-project.yml
           dry-run: ${{ inputs.dry-run || 'true' }}
