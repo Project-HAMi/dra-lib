@@ -78,8 +78,8 @@ func TestWriteReadRoundTrip(t *testing.T) {
 	require.NoError(t, s.Write(want))
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
-	assert.Contains(t, string(data), `"apiVersion": "`+testGroup+`/v1"`)
-	assert.Contains(t, string(data), `"kind": "Checkpoint"`)
+	assert.Contains(t, string(data), `"apiVersion":"`+testGroup+`/v1"`)
+	assert.Contains(t, string(data), `"kind":"Checkpoint"`)
 	got, err := s.Read()
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
@@ -87,6 +87,14 @@ func TestWriteReadRoundTrip(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Dir(path))
 	require.NoError(t, err)
 	assert.Len(t, entries, 1, "temp files must not be left behind")
+}
+
+func TestWriteIsCompact(t *testing.T) {
+	s, path := newTestStore(t)
+	require.NoError(t, s.Write(sampleCheckpoint()))
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.NotContains(t, strings.TrimSuffix(string(data), "\n"), "\n", "checkpoint must be written on a single line")
 }
 
 func TestWriteSetsDriverName(t *testing.T) {
@@ -262,7 +270,7 @@ func TestReadMigratesLegacy(t *testing.T) {
 			assert.Equal(t, want, got)
 			migrated, err := os.ReadFile(path)
 			require.NoError(t, err)
-			assert.Contains(t, string(migrated), `"apiVersion": "`+testGroup+`/v1"`)
+			assert.Contains(t, string(migrated), `"apiVersion":"`+testGroup+`/v1"`)
 			assert.NotContains(t, string(migrated), `"checksum"`)
 
 			// Second run reads the new format and leaves the file alone.

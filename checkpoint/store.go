@@ -62,7 +62,7 @@ func NewStore(path string, opts Options) (*Store, error) {
 	// Checkpoints are only read and written by the driver, so strict decoding
 	// would catch little; performance is the better trade-off.
 	serializerJSON := json.NewSerializerWithOptions(json.DefaultMetaFactory, scheme, scheme,
-		json.SerializerOptions{Pretty: true, Strict: false})
+		json.SerializerOptions{Pretty: false, Strict: false})
 	codecs := serializer.NewCodecFactory(scheme)
 	internal := schema.GroupVersion{Group: opts.Group, Version: runtime.APIVersionInternal}
 	return &Store{
