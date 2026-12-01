@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -31,6 +32,12 @@ import (
 
 	api "github.com/Project-HAMi/dra-lib/api/checkpoint/v1"
 )
+
+// slowQuantity matches quantities with a large negative exponent, for which
+// resource.ParseQuantity in k8s.io/apimachinery takes minutes: a JSON decode of
+// "1e-2100000000" does not finish. Such inputs are skipped so the fuzz
+// workers keep running.
+var slowQuantity = regexp.MustCompile(`[eE]-0*[0-9]{6,}`)
 
 var legacyFixtures = []string{
 	"testdata/legacy-amd.json",
@@ -70,26 +77,33 @@ func FuzzDecodeV1(f *testing.F) {
 	}
 	f.Add([]byte(`{"apiVersion":"` + testGroup + `/v1","kind":"Checkpoint","driverName":"` + testDriver + `"}`))
 	f.Add([]byte(`{}`))
+	// A quantity for which Quantity.Cmp does not finish.
+	f.Add([]byte(`{"apiVersion":"` + testGroup + `/v1","kind":"Checkpoint","driverName":"` + testDriver + `","preparedClaims":[{"uid":"a","devices":[{"device":{"poolName":"p","deviceName":"d"},"partition":{"type":"Soft","memory":"e2100000000"}}]}]}`))
 	f.Add([]byte(`null`))
 
 	f.Fuzz(func(t *testing.T, data []byte) {
-		if isLegacy(data) {
-			return // FuzzLegacy covers it.
+		if isLegacy(data) || slowQuantity.Match(data) {
+			return // FuzzLegacy covers legacy input.
 		}
 		first, err := s.decode(data)
 		if err != nil {
 			return
 		}
-		var buf bytes.Buffer
-		if err := s.encoder.Encode(first, &buf); err != nil {
+		// Compare encoded bytes, not objects: Quantity.Cmp does not finish
+		// for quantities with huge exponents.
+		var once, twice bytes.Buffer
+		if err := s.encoder.Encode(first, &once); err != nil {
 			t.Fatalf("encode a decoded checkpoint: %v", err)
 		}
-		second, err := s.decode(buf.Bytes())
+		second, err := s.decode(once.Bytes())
 		if err != nil {
-			t.Fatalf("decode an encoded checkpoint: %v\n%s", err, buf.Bytes())
+			t.Fatalf("decode an encoded checkpoint: %v\n%s", err, once.Bytes())
 		}
-		if !equality.Semantic.DeepEqual(first, second) {
-			t.Fatalf("round trip changed the checkpoint:\n%#v\n%#v", first, second)
+		if err := s.encoder.Encode(second, &twice); err != nil {
+			t.Fatalf("encode the round-tripped checkpoint: %v", err)
+		}
+		if !bytes.Equal(once.Bytes(), twice.Bytes()) {
+			t.Fatalf("round trip changed the checkpoint:\n%s\n%s", once.Bytes(), twice.Bytes())
 		}
 	})
 }
@@ -116,7 +130,7 @@ func FuzzLegacy(f *testing.F) {
 	f.Add([]byte(`{"checksum":"x","v1":[]}`))
 
 	f.Fuzz(func(t *testing.T, data []byte) {
-		if !isLegacy(data) {
+		if !isLegacy(data) || slowQuantity.Match(data) {
 			return
 		}
 		s := fuzzStore(t, testDriver)
@@ -139,8 +153,17 @@ func FuzzLegacy(f *testing.F) {
 		if err != nil {
 			t.Fatalf("read the migrated checkpoint: %v", err)
 		}
-		if !equality.Semantic.DeepEqual(got, again) {
-			t.Fatalf("migrated checkpoint reads back differently:\n%#v\n%#v", got, again)
+		// Compare encoded bytes: Quantity.Cmp does not finish for quantities
+		// with huge exponents, which a legacy claim status can carry.
+		var gotData, againData bytes.Buffer
+		if err := s.encoder.Encode(got, &gotData); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.encoder.Encode(again, &againData); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(gotData.Bytes(), againData.Bytes()) {
+			t.Fatalf("migrated checkpoint reads back differently:\n%s\n%s", gotData.Bytes(), againData.Bytes())
 		}
 	})
 }
