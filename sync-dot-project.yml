@@ -1,0 +1,9 @@
+# Community files pulled from Project-HAMi/.project by .github/workflows/sync-dot-project.yml.
+# OWNERS is left out until hami-dra-lib has a project_id in .project/maintainers.yaml;
+# without one the generated OWNERS would be empty.
+source: Project-HAMi/.project@master
+files:
+  - LICENSE
+  - CODE_OF_CONDUCT.md
+  - SECURITY.md
+  - CONTRIBUTING.md
