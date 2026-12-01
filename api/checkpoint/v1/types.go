@@ -61,6 +61,9 @@ type PreparedClaim struct {
 	Devices []PreparedDevice `json:"devices,omitempty"`
 	// +optional
 	NVIDIA *NVIDIAClaim `json:"nvidia,omitempty"`
+	// AbortedAt is when the claim entered PrepareStateAborted.
+	// +optional
+	AbortedAt *metav1.Time `json:"abortedAt,omitempty"`
 }
 
 type PrepareState string
@@ -68,6 +71,10 @@ type PrepareState string
 const (
 	PrepareStateStarted   PrepareState = "PrepareStarted"
 	PrepareStateCompleted PrepareState = "PrepareCompleted"
+	// PrepareStateAborted marks a claim whose prepare was undone; the entry
+	// stays until AbortedAt plus a driver-defined TTL so that stale retries of
+	// the prepare can be recognised.
+	PrepareStateAborted PrepareState = "PrepareAborted"
 )
 
 type PreparedDevice struct {
@@ -224,6 +231,12 @@ type NVIDIADeviceGroup struct {
 	// Unset in checkpoints that predate it, which implied time-slicing.
 	// +optional
 	TimeSliceApplied *bool `json:"timeSliceApplied,omitempty"`
+	// Type is the device type of the group's ComputeDomain config.
+	// +optional
+	Type NVIDIADeviceType `json:"type,omitempty"`
+	// ComputeDomain is the ID of the ComputeDomain the group belongs to.
+	// +optional
+	ComputeDomain string `json:"computeDomain,omitempty"`
 }
 
 type NVIDIADeviceType string
@@ -232,6 +245,9 @@ const (
 	NVIDIADeviceTypeGPU  NVIDIADeviceType = "gpu"
 	NVIDIADeviceTypeMIG  NVIDIADeviceType = "mig"
 	NVIDIADeviceTypeVFIO NVIDIADeviceType = "vfio"
+	// ComputeDomain devices: an IMEX channel or the daemon of a domain.
+	NVIDIADeviceTypeChannel NVIDIADeviceType = "channel"
+	NVIDIADeviceTypeDaemon  NVIDIADeviceType = "daemon"
 )
 
 type NVIDIADevice struct {
@@ -244,6 +260,9 @@ type NVIDIADevice struct {
 	// PCIBusID is the PCI bus ID of vfio devices.
 	// +optional
 	PCIBusID string `json:"pciBusID,omitempty"`
+	// ID is the IMEX channel or daemon ID of channel and daemon devices.
+	// +optional
+	ID *int32 `json:"id,omitempty"`
 }
 
 // NVIDIAPartition holds the MIG device identity of a hard partition.
