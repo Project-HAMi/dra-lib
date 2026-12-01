@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 // Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
+// Everything in this file reads that format and goes when support ends.
 //
 // The checksum follows k8s.io/kubernetes pkg/kubelet/checkpointmanager/checksum
 // (Copyright The Kubernetes Authors, Apache-2.0).
@@ -43,8 +44,6 @@ import (
 	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
 )
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
-//
 // legacyFile is the union of the checksum-wrapped JSON layouts that DRA
 // drivers wrote through the kubelet checkpointmanager: v1 claims as device
 // lists (AMD, Ascend) or as claim objects (NVIDIA), and NVIDIA's v2.
@@ -65,7 +64,6 @@ type legacyFile struct {
 	} `json:"v2"`
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 type legacyListDevice struct {
 	RequestNames   []string                `json:"request_names"`
 	PoolName       string                  `json:"pool_name"`
@@ -77,7 +75,6 @@ type legacyListDevice struct {
 	ComputeUnits   []int32                 `json:"computeUnits"`
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 type legacyClaim struct {
 	CheckpointState string                         `json:"checkpointState"`
 	Status          resourcev1.ResourceClaimStatus `json:"status"`
@@ -105,7 +102,6 @@ type legacyClaim struct {
 	Namespace string `json:"namespace"`
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 type legacyUUIDDevice struct {
 	Info *struct {
 		UUID string `json:"uuid"`
@@ -113,8 +109,6 @@ type legacyUUIDDevice struct {
 	Device legacyDevice `json:"device"`
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
-//
 // legacyDevice is k8s.io/dynamic-resource-allocation/kubeletplugin.Device,
 // which has no JSON tags.
 type legacyDevice struct {
@@ -124,7 +118,6 @@ type legacyDevice struct {
 	CDIDeviceIDs []string
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 func isLegacy(data []byte) bool {
 	var probe struct {
 		APIVersion string           `json:"apiVersion"`
@@ -133,8 +126,6 @@ func isLegacy(data []byte) bool {
 	return json.Unmarshal(data, &probe) == nil && probe.APIVersion == "" && probe.Checksum != nil
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
-//
 // migrateLegacy converts a legacy checkpoint and writes it in the current
 // format. A legacy file with a bad checksum is an error and is not modified.
 func (s *Store) migrateLegacy(data []byte) (*api.Checkpoint, error) {
@@ -150,7 +141,6 @@ func (s *Store) migrateLegacy(data []byte) (*api.Checkpoint, error) {
 	return checkpoint, nil
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 func readLegacy(data []byte) (*api.Checkpoint, error) {
 	if err := verifyLegacyChecksums(data); err != nil {
 		return nil, err
@@ -206,7 +196,6 @@ func readLegacy(data []byte) (*api.Checkpoint, error) {
 	return checkpoint, nil
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 func legacyV1ClaimToAPI(uid string, raw json.RawMessage) (api.PreparedClaim, error) {
 	if raw = bytes.TrimSpace(raw); len(raw) > 0 && raw[0] == '{' {
 		var claim legacyClaim
@@ -241,8 +230,6 @@ func legacyV1ClaimToAPI(uid string, raw json.RawMessage) (api.PreparedClaim, err
 	return claim, nil
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
-//
 // legacyClaimToAPI converts an NVIDIA claim. v1 claims carry no state and
 // were always completed.
 func legacyClaimToAPI(uid string, c legacyClaim, v1 bool) api.PreparedClaim {
@@ -300,8 +287,6 @@ func legacyClaimToAPI(uid string, c legacyClaim, v1 bool) api.PreparedClaim {
 	return claim
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
-//
 // verifyLegacyChecksums checks the checksums the checkpointmanager stored.
 // Each covers the compact JSON of its object with the checksum set to 0; the
 // top-level one excludes the separately checksummed v2 section.
@@ -339,14 +324,11 @@ func verifyLegacyChecksums(data []byte) error {
 	return nil
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 type legacyMember struct {
 	key   string
 	value json.RawMessage
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
-//
 // legacyMembers returns the members of a JSON object in file order.
 func legacyMembers(object []byte) ([]legacyMember, error) {
 	dec := json.NewDecoder(bytes.NewReader(object))
@@ -368,7 +350,6 @@ func legacyMembers(object []byte) ([]legacyMember, error) {
 	return members, nil
 }
 
-// Deprecated: legacy kubelet checkpointmanager format, will be removed in a future version.
 func verifyLegacyChecksum(members []legacyMember) error {
 	var buf bytes.Buffer
 	var expected *uint64
