@@ -7,7 +7,7 @@ needs a new checkpoint API version (with conversion), not just a new release.
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.0] - 2026-12-01
 
 ### Added
 
@@ -18,3 +18,11 @@ needs a new checkpoint API version (with conversion), not just a new release.
 - `checkpoint`: `Store` with atomic writes, a `driverName` ownership check, and
   migration from the legacy kubelet checkpointmanager format (deprecated, will
   be removed in a future version).
+- `Store.Update`: apply all claim changes of one kubelet call and write once
+  (one encode, one fsync) instead of once per claim.
+- Compact JSON on disk, and an fsync of the parent directory after the rename so
+  the rename survives a power loss.
+- Benchmarks for the legacy and v1 formats. Against the kubelet
+  checkpointmanager, a Prepare call adding 10 claims is 40x to 55x faster from
+  100 claims on the node upward; see
+  [#1](https://github.com/fishing-agents/dra-lib/issues/1).
