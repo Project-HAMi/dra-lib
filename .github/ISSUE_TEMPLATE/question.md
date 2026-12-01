@@ -1,6 +1,6 @@
 ---
 name: Question
-about: Ask a question about hami-dra-lib
+about: Ask a question about dra-lib
 labels: question
 ---
 
