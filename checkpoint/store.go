@@ -25,14 +25,14 @@ import (
 	"os"
 	"path/filepath"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/apimachinery/pkg/runtime/serializer/json"
 
-	api "github.com/fishing-agents/dra-lib/api/checkpoint"
 	"github.com/fishing-agents/dra-lib/api/checkpoint/install"
-	v1 "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
+	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
 )
 
 // Options configure a Store.
@@ -64,14 +64,13 @@ func NewStore(path string, opts Options) (*Store, error) {
 	serializerJSON := json.NewSerializerWithOptions(json.DefaultMetaFactory, scheme, scheme,
 		json.SerializerOptions{Pretty: false, Strict: false})
 	codecs := serializer.NewCodecFactory(scheme)
-	internal := schema.GroupVersion{Group: opts.Group, Version: runtime.APIVersionInternal}
-	versioned := schema.GroupVersion{Group: opts.Group, Version: v1.Version}
+	versioned := schema.GroupVersion{Group: opts.Group, Version: api.Version}
 	return &Store{
 		path:       path,
 		driverName: opts.DriverName,
-		// A file without apiVersion is read as the on-disk v1 format.
+		// A file without apiVersion is read as v1.
 		gvk:     versioned.WithKind(api.Kind),
-		decoder: codecs.UniversalDecoder(internal),
+		decoder: codecs.UniversalDecoder(versioned),
 		encoder: codecs.EncoderForVersion(serializerJSON, versioned),
 	}, nil
 }
@@ -93,14 +92,25 @@ func (s *Store) Read() (*api.Checkpoint, error) {
 	if isLegacy(data) {
 		return s.migrateLegacy(data)
 	}
-	checkpoint := new(api.Checkpoint)
-	gvk := s.gvk
-	if _, _, err := s.decoder.Decode(data, &gvk, checkpoint); err != nil {
+	checkpoint, err := s.decode(data)
+	if err != nil {
 		return nil, fmt.Errorf("decode checkpoint %s: %w", s.path, err)
 	}
 	if checkpoint.DriverName != s.driverName {
 		return nil, fmt.Errorf("checkpoint %s has driverName %q, expected %q", s.path, checkpoint.DriverName, s.driverName)
 	}
+	return checkpoint, nil
+}
+
+// decode decodes a checkpoint in the current format. The returned object has no
+// TypeMeta; the store sets it when writing.
+func (s *Store) decode(data []byte) (*api.Checkpoint, error) {
+	checkpoint := new(api.Checkpoint)
+	gvk := s.gvk
+	if _, _, err := s.decoder.Decode(data, &gvk, checkpoint); err != nil {
+		return nil, err
+	}
+	checkpoint.TypeMeta = metav1.TypeMeta{}
 	return checkpoint, nil
 }
 

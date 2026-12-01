@@ -28,7 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/dump"
 	cdispec "tags.cncf.io/container-device-interface/specs-go"
 
-	api "github.com/fishing-agents/dra-lib/api/checkpoint"
+	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
 )
 
 // The legacy side reproduces what the kubelet checkpointmanager did for the

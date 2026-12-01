@@ -29,7 +29,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	cdispec "tags.cncf.io/container-device-interface/specs-go"
 
-	api "github.com/fishing-agents/dra-lib/api/checkpoint"
+	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
 )
 
 var legacyFixtures = []string{
@@ -46,16 +46,6 @@ func fuzzStore(t testing.TB, driverName string) *Store {
 		t.Fatal(err)
 	}
 	return s
-}
-
-// decodeV1 decodes data the way Store.Read decodes a current-format file.
-func (s *Store) decodeV1(data []byte) (*api.Checkpoint, error) {
-	checkpoint := new(api.Checkpoint)
-	gvk := s.gvk
-	if _, _, err := s.decoder.Decode(data, &gvk, checkpoint); err != nil {
-		return nil, err
-	}
-	return checkpoint, nil
 }
 
 // FuzzDecodeV1 decodes arbitrary bytes as a v1 checkpoint: it must not panic,
@@ -86,7 +76,7 @@ func FuzzDecodeV1(f *testing.F) {
 		if isLegacy(data) {
 			return // FuzzLegacy covers it.
 		}
-		first, err := s.decodeV1(data)
+		first, err := s.decode(data)
 		if err != nil {
 			return
 		}
@@ -94,7 +84,7 @@ func FuzzDecodeV1(f *testing.F) {
 		if err := s.encoder.Encode(first, &buf); err != nil {
 			t.Fatalf("encode a decoded checkpoint: %v", err)
 		}
-		second, err := s.decodeV1(buf.Bytes())
+		second, err := s.decode(buf.Bytes())
 		if err != nil {
 			t.Fatalf("decode an encoded checkpoint: %v\n%s", err, buf.Bytes())
 		}

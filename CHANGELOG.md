@@ -11,8 +11,9 @@ needs a new checkpoint API version (with conversion), not just a new release.
 
 ### Added
 
-- `api/checkpoint`: versioned DRA kubelet plugin checkpoint API (kind
-  `Checkpoint`, version `v1`, API group chosen by the caller) with a common
+- `api/checkpoint/v1`: DRA kubelet plugin checkpoint API (kind `Checkpoint`,
+  version `v1`, API group chosen by the caller), the only version: the store
+  reads and writes it directly, without an internal version, with a common
   core (claims, prepared devices, CDI container edits, soft/hard partitions,
   node partition modes) and optional AMD and NVIDIA sections.
 - `checkpoint`: `Store` with atomic writes, a `driverName` ownership check, and

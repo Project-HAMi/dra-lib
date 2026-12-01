@@ -24,8 +24,7 @@ Depends on k8s.io/apimachinery, k8s.io/api and the CDI spec only, so drivers
 don't need k8s.io/kubernetes.
 
 Releases are semver tags; see [CHANGELOG.md](CHANGELOG.md). `make generate`
-regenerates the deepcopy and conversion code (`make tools` installs the
-generators).
+regenerates the deepcopy code (`make tools` installs the generator).
 
 ## Contributing
 

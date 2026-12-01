@@ -14,21 +14,18 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package install registers the internal and versioned checkpoint types with a
-// runtime.Scheme.
+// Package install registers the checkpoint types with a runtime.Scheme.
 package install
 
 import (
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 
-	checkpointapi "github.com/fishing-agents/dra-lib/api/checkpoint"
 	v1 "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
 )
 
 // Install registers all checkpoint versions under group.
 func Install(scheme *runtime.Scheme, group string) {
-	utilruntime.Must(checkpointapi.AddToScheme(scheme, group))
 	utilruntime.Must(v1.AddToScheme(scheme, group))
 }
 

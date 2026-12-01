@@ -22,16 +22,15 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-const Version = "v1"
+const (
+	Version = "v1"
+	Kind    = "Checkpoint"
+)
 
-// localSchemeBuilder holds the generated conversion functions, which
-// reference it by name.
-var localSchemeBuilder runtime.SchemeBuilder
-
-// AddToScheme registers the v1 types under group and their conversions.
+// AddToScheme registers the v1 types under group.
 func AddToScheme(scheme *runtime.Scheme, group string) error {
 	gv := schema.GroupVersion{Group: group, Version: Version}
 	scheme.AddKnownTypes(gv, &Checkpoint{})
 	metav1.AddToGroupVersion(scheme, gv)
-	return localSchemeBuilder.AddToScheme(scheme)
+	return nil
 }

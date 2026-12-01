@@ -30,7 +30,7 @@ import (
 	"k8s.io/utils/ptr"
 	cdispec "tags.cncf.io/container-device-interface/specs-go"
 
-	api "github.com/fishing-agents/dra-lib/api/checkpoint"
+	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
 )
 
 const (
@@ -369,4 +369,27 @@ func TestWriteSyncsDirectoryAfterRename(t *testing.T) {
 
 	syncDir = func(string) error { return errors.New("injected sync failure") }
 	assert.ErrorContains(t, s.Write(sampleCheckpoint()), "injected sync failure")
+}
+
+// testdata/v1-checkpoint.json was written before the internal API version was
+// removed; it must decode unchanged and be written back byte for byte.
+func TestV1FileFromBeforeInternalVersionRemoval(t *testing.T) {
+	want := nvidiaLegacyCheckpoint()
+	amd := amdLegacyCheckpoint()
+	want.Partitioning = amd.Partitioning
+	want.PreparedClaims = append(want.PreparedClaims, amd.PreparedClaims...)
+	want.PreparedClaims[2].UID = "claim-uid-3"
+
+	data, err := os.ReadFile("testdata/v1-checkpoint.json")
+	require.NoError(t, err)
+	s, path := newTestStore(t)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	got, err := s.Read()
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+
+	require.NoError(t, s.Write(got))
+	written, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, string(data), string(written))
 }
