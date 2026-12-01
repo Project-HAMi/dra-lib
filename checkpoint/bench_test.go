@@ -17,41 +17,21 @@ limitations under the License.
 package checkpoint
 
 import (
-	"encoding/json"
 	"fmt"
-	"hash/fnv"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/apimachinery/pkg/util/dump"
 	cdispec "tags.cncf.io/container-device-interface/specs-go"
 
 	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
 )
 
-// The legacy side reproduces what the kubelet checkpointmanager did for the
-// AMD and Ascend drivers: checksum-wrapped JSON, the checksum computed over
-// the marshalled struct (marshal, hash, marshal again on write; unmarshal,
-// marshal, hash on read), and a temp file that is fsynced and renamed.
-
-type benchLegacyCheckpoint struct {
-	Checksum uint64               `json:"checksum"`
-	V1       *benchLegacyClaimsV1 `json:"v1,omitempty"`
-}
-
-type benchLegacyClaimsV1 struct {
-	PreparedClaims map[string][]*benchLegacyDevice `json:"preparedClaims,omitempty"`
-}
-
-type benchLegacyDevice struct {
-	RequestNames   []string                `json:"request_names,omitempty"`
-	PoolName       string                  `json:"pool_name,omitempty"`
-	DeviceName     string                  `json:"device_name,omitempty"`
-	CDIDeviceIDs   []string                `json:"cdi_device_ids,omitempty"`
-	ContainerEdits *cdispec.ContainerEdits `json:"ContainerEdits"`
-}
+// The legacy side is what the kubelet checkpointmanager did for the AMD and
+// Ascend drivers: legacyTestCheckpoint (marshal, hash, marshal again on write;
+// unmarshal, marshal, hash on read) and a temp file that is fsynced and
+// renamed.
 
 func benchEdits(i int) cdispec.ContainerEdits {
 	return cdispec.ContainerEdits{
@@ -89,9 +69,9 @@ func benchUID(i int) string {
 }
 
 // benchClaim returns claim i with its devices in both formats.
-func benchClaim(i, devices int) ([]*benchLegacyDevice, api.PreparedClaim) {
+func benchClaim(i, devices int) ([]*legacyTestDevice, api.PreparedClaim) {
 	uid := benchUID(i)
-	var legacy []*benchLegacyDevice
+	var legacy []*legacyTestDevice
 	claim := api.PreparedClaim{UID: types.UID(uid)}
 	for d := range devices {
 		edits := benchEdits(i*devices + d)
@@ -99,7 +79,7 @@ func benchClaim(i, devices int) ([]*benchLegacyDevice, api.PreparedClaim) {
 			Requests: []string{"gpu"}, PoolName: "node-a", DeviceName: fmt.Sprintf("gpu-%d", d),
 			CDIDeviceIDs: []string{fmt.Sprintf("example.com/gpu=%s-gpu-%d", uid, d)},
 		}
-		legacy = append(legacy, &benchLegacyDevice{
+		legacy = append(legacy, &legacyTestDevice{
 			RequestNames: device.Requests, PoolName: device.PoolName, DeviceName: device.DeviceName,
 			CDIDeviceIDs: device.CDIDeviceIDs, ContainerEdits: &edits,
 		})
@@ -108,8 +88,8 @@ func benchClaim(i, devices int) ([]*benchLegacyDevice, api.PreparedClaim) {
 	return legacy, claim
 }
 
-func benchCheckpoints(c benchCase) (*benchLegacyCheckpoint, *api.Checkpoint) {
-	legacy := &benchLegacyCheckpoint{V1: &benchLegacyClaimsV1{PreparedClaims: map[string][]*benchLegacyDevice{}}}
+func benchCheckpoints(c benchCase) (*legacyTestCheckpoint, *api.Checkpoint) {
+	legacy := &legacyTestCheckpoint{V1: &legacyTestClaimsV1{PreparedClaims: map[string][]*legacyTestDevice{}}}
 	current := &api.Checkpoint{DriverName: testDriver}
 	for i := range c.claims {
 		legacyDevices, claim := benchClaim(i, c.devices)
@@ -117,40 +97,6 @@ func benchCheckpoints(c benchCase) (*benchLegacyCheckpoint, *api.Checkpoint) {
 		current.PreparedClaims = append(current.PreparedClaims, claim)
 	}
 	return legacy, current
-}
-
-func benchLegacyChecksum(data []byte) uint64 {
-	hash := fnv.New32a()
-	_, _ = fmt.Fprintf(hash, "%v", dump.ForHash(data))
-	return uint64(hash.Sum32())
-}
-
-func benchLegacyMarshal(cp *benchLegacyCheckpoint) ([]byte, error) {
-	cp.Checksum = 0
-	out, err := json.Marshal(cp)
-	if err != nil {
-		return nil, err
-	}
-	cp.Checksum = benchLegacyChecksum(out)
-	return json.Marshal(cp)
-}
-
-func benchLegacyUnmarshal(data []byte) (*benchLegacyCheckpoint, error) {
-	cp := &benchLegacyCheckpoint{}
-	if err := json.Unmarshal(data, cp); err != nil {
-		return nil, err
-	}
-	sum := cp.Checksum
-	cp.Checksum = 0
-	out, err := json.Marshal(cp)
-	if err != nil {
-		return nil, err
-	}
-	if benchLegacyChecksum(out) != sum {
-		return nil, fmt.Errorf("checksum mismatch")
-	}
-	cp.Checksum = sum
-	return cp, nil
 }
 
 // benchLegacyWriteFile is kubelet's filestore write: temp file, fsync, rename.
@@ -174,16 +120,17 @@ func benchLegacyWriteFile(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
-func benchLegacyRead(path string) (*benchLegacyCheckpoint, error) {
+func benchLegacyRead(path string) (*legacyTestCheckpoint, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	return benchLegacyUnmarshal(data)
+	cp := &legacyTestCheckpoint{}
+	return cp, cp.unmarshal(data)
 }
 
-func benchLegacyWrite(path string, cp *benchLegacyCheckpoint) error {
-	data, err := benchLegacyMarshal(cp)
+func benchLegacyWrite(path string, cp *legacyTestCheckpoint) error {
+	data, err := cp.marshal()
 	if err != nil {
 		return err
 	}

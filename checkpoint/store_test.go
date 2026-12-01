@@ -17,7 +17,9 @@ limitations under the License.
 package checkpoint
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -392,4 +394,51 @@ func TestV1FileFromBeforeInternalVersionRemoval(t *testing.T) {
 	written, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.Equal(t, string(data), string(written))
+}
+
+// helperLegacyCheckpoint is a device-list (AMD, Ascend) legacy checkpoint
+// written with the test helper, and what it migrates to.
+func helperLegacyCheckpoint(t *testing.T) ([]byte, *api.Checkpoint) {
+	t.Helper()
+	edits := cdispec.ContainerEdits{Env: []string{"A=1"}, DeviceNodes: []*cdispec.DeviceNode{{Path: "/dev/kfd"}}}
+	legacy := &legacyTestCheckpoint{V1: &legacyTestClaimsV1{PreparedClaims: map[string][]*legacyTestDevice{
+		"uid-b": {{PoolName: "node-a", DeviceName: "gpu-1"}},
+		"uid-a": {{RequestNames: []string{"gpu"}, PoolName: "node-a", DeviceName: "gpu-0", CDIDeviceIDs: []string{"example.com/gpu=uid-a"}, ContainerEdits: &edits}},
+	}}}
+	data, err := legacy.marshal()
+	require.NoError(t, err)
+	return data, &api.Checkpoint{
+		DriverName: testDriver,
+		PreparedClaims: []api.PreparedClaim{
+			{UID: "uid-a", Devices: []api.PreparedDevice{{
+				Device:         api.Device{Requests: []string{"gpu"}, PoolName: "node-a", DeviceName: "gpu-0", CDIDeviceIDs: []string{"example.com/gpu=uid-a"}},
+				ContainerEdits: &api.ContainerEdits{ContainerEdits: edits},
+			}}},
+			{UID: "uid-b", Devices: []api.PreparedDevice{{Device: api.Device{PoolName: "node-a", DeviceName: "gpu-1"}}}},
+		},
+	}
+}
+
+func TestReadMigratesHelperLegacy(t *testing.T) {
+	data, want := helperLegacyCheckpoint(t)
+	s, path := newTestStore(t)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	got, err := s.Read()
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+}
+
+func TestReadRejectsHelperLegacyWithBadChecksum(t *testing.T) {
+	data, _ := helperLegacyCheckpoint(t)
+	var cp legacyTestCheckpoint
+	require.NoError(t, cp.unmarshal(data))
+	tampered := bytes.Replace(data, []byte(fmt.Sprintf(`"checksum":%d`, cp.Checksum)), []byte(fmt.Sprintf(`"checksum":%d`, cp.Checksum+1)), 1)
+	require.NotEqual(t, data, tampered)
+	s, path := newTestStore(t)
+	require.NoError(t, os.WriteFile(path, tampered, 0o600))
+	_, err := s.Read()
+	assert.ErrorContains(t, err, "checksum")
+	after, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, tampered, after)
 }

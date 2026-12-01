@@ -106,6 +106,12 @@ func FuzzLegacy(f *testing.F) {
 		f.Add(legacy)
 		f.Add(bytes.Replace(legacy, []byte(`"pool_name":"node-a"`), []byte(`"pool_name":"node-b"`), 1))
 	}
+	helper := &legacyTestCheckpoint{V1: &legacyTestClaimsV1{PreparedClaims: map[string][]*legacyTestDevice{
+		"uid-a": {{RequestNames: []string{"gpu"}, PoolName: "node-a", DeviceName: "gpu-0", ContainerEdits: &cdispec.ContainerEdits{Env: []string{"A=1"}}}},
+	}}}
+	if data, err := helper.marshal(); err == nil {
+		f.Add(data)
+	}
 	f.Add([]byte(`{"checksum":0}`))
 	f.Add([]byte(`{"checksum":"x","v1":[]}`))
 
