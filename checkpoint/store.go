@@ -65,12 +65,14 @@ func NewStore(path string, opts Options) (*Store, error) {
 		json.SerializerOptions{Pretty: false, Strict: false})
 	codecs := serializer.NewCodecFactory(scheme)
 	internal := schema.GroupVersion{Group: opts.Group, Version: runtime.APIVersionInternal}
+	versioned := schema.GroupVersion{Group: opts.Group, Version: v1.Version}
 	return &Store{
 		path:       path,
 		driverName: opts.DriverName,
-		gvk:        internal.WithKind(api.Kind),
-		decoder:    codecs.UniversalDecoder(internal),
-		encoder:    codecs.EncoderForVersion(serializerJSON, schema.GroupVersion{Group: opts.Group, Version: v1.Version}),
+		// A file without apiVersion is read as the on-disk v1 format.
+		gvk:     versioned.WithKind(api.Kind),
+		decoder: codecs.UniversalDecoder(internal),
+		encoder: codecs.EncoderForVersion(serializerJSON, versioned),
 	}, nil
 }
 
