@@ -17,12 +17,21 @@ limitations under the License.
 package install
 
 import (
+	"math/rand"
 	"testing"
 
+	"k8s.io/apimachinery/pkg/api/apitesting/fuzzer"
 	"k8s.io/apimachinery/pkg/api/apitesting/roundtrip"
-	"k8s.io/apimachinery/pkg/runtime"
+	metafuzzer "k8s.io/apimachinery/pkg/apis/meta/fuzzer"
+	"k8s.io/apimachinery/pkg/runtime/serializer"
 )
 
+// TestRoundTrip fuzz-tests the v1 types through the scheme. v1 is the only
+// version, so the external-types variant is needed: the API group variant
+// only covers internal types.
 func TestRoundTrip(t *testing.T) {
-	roundtrip.RoundTripTestForAPIGroup(t, func(s *runtime.Scheme) { Install(s, "checkpoint.internal.example.com") }, nil)
+	scheme := NewScheme("checkpoint.internal.example.com")
+	codecs := serializer.NewCodecFactory(scheme)
+	f := fuzzer.FuzzerFor(metafuzzer.Funcs, rand.NewSource(rand.Int63()), codecs)
+	roundtrip.RoundTripExternalTypesWithoutProtobuf(t, scheme, codecs, f, nil)
 }
