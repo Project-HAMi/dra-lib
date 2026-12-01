@@ -1,0 +1,8 @@
+# Go
+*.test
+*.out
+coverage.*
+/bin/
+# editors
+.idea/
+.vscode/
