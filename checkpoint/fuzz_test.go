@@ -29,7 +29,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	cdispec "tags.cncf.io/container-device-interface/specs-go"
 
-	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
+	api "github.com/Project-HAMi/dra-lib/api/checkpoint/v1"
 )
 
 var legacyFixtures = []string{

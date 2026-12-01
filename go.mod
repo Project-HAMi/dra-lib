@@ -1,4 +1,4 @@
-module github.com/fishing-agents/dra-lib
+module github.com/Project-HAMi/dra-lib
 
 go 1.26.0
 

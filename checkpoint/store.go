@@ -31,8 +31,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	"k8s.io/apimachinery/pkg/runtime/serializer/json"
 
-	"github.com/fishing-agents/dra-lib/api/checkpoint/install"
-	api "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
+	"github.com/Project-HAMi/dra-lib/api/checkpoint/install"
+	api "github.com/Project-HAMi/dra-lib/api/checkpoint/v1"
 )
 
 // Options configure a Store.

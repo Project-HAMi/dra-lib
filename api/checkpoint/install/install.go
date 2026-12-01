@@ -21,7 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 
-	v1 "github.com/fishing-agents/dra-lib/api/checkpoint/v1"
+	v1 "github.com/Project-HAMi/dra-lib/api/checkpoint/v1"
 )
 
 // Install registers all checkpoint versions under group.

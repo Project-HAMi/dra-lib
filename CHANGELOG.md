@@ -26,4 +26,4 @@ needs a new checkpoint API version (with conversion), not just a new release.
 - Benchmarks for the legacy and v1 formats. Against the kubelet
   checkpointmanager, a Prepare call adding 10 claims is 40x to 55x faster from
   100 claims on the node upward; see
-  [#1](https://github.com/fishing-agents/dra-lib/issues/1).
+  [#1](https://github.com/Project-HAMi/dra-lib/issues/1).
