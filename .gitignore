@@ -6,3 +6,5 @@ coverage.*
 # editors
 .idea/
 .vscode/
+go.work
+go.work.sum

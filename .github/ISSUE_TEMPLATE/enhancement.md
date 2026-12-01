@@ -1,6 +1,6 @@
 ---
 name: Enhancement Request
-about: Suggest an improvement to hami-dra-lib
+about: Suggest an improvement to dra-lib
 labels: enhancement
 ---
 

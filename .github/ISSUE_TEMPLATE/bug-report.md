@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a problem encountered while using hami-dra-lib
+about: Report a problem encountered while using dra-lib
 labels: bug
 ---
 

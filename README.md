@@ -1,15 +1,30 @@
-# hami-dra-lib
+# dra-lib
 
-Shared Go library for the [HAMi](https://project-hami.io) DRA drivers
-(amd-dra-driver, ascend-dra-driver, k8s-dra-driver).
+Shared Go library for Kubernetes DRA (Dynamic Resource Allocation) drivers.
 
-- `checkpoint`: versioned kubelet plugin checkpoint API
-  (`checkpoint.internal.project-hami.io/v1`), atomic read/write, and migration
-  from the legacy kubelet checkpointmanager format (removed in HAMi 2.13).
-- Common partition model (soft and hard partitions, vendor details per vendor).
+- `api/checkpoint`: versioned kubelet plugin checkpoint API: kind `Checkpoint`,
+  version `v1`, in an API group the driver chooses (for example
+  `checkpoint.internal.example.com`). A common core (claims, prepared devices,
+  CDI container edits, soft/hard partitions, node partition modes) plus
+  optional vendor sections.
+- `checkpoint`: `Store` reads and atomically writes the checkpoint, refuses a
+  checkpoint owned by another driver, and migrates the legacy kubelet
+  checkpointmanager format (deprecated, will be removed in a future version).
 
-Depends only on k8s.io/apimachinery and the CDI spec, so drivers don't pull in
-k8s.io/kubernetes.
+```go
+store, err := checkpoint.NewStore(path, checkpoint.Options{
+	Group:      "checkpoint.internal.example.com",
+	DriverName: "gpu.example.com",
+})
+cp, err := store.Read()
+err = store.Write(cp)
+```
+
+Depends on k8s.io/apimachinery, k8s.io/api and the CDI spec only, so drivers
+don't need k8s.io/kubernetes.
+
+Releases are semver tags; see [CHANGELOG.md](CHANGELOG.md). `make generate`
+regenerates the deepcopy code (`make tools` installs the generator).
 
 ## Contributing
 
