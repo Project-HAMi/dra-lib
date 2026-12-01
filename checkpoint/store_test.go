@@ -17,6 +17,7 @@ limitations under the License.
 package checkpoint
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -306,4 +307,47 @@ func TestReadLegacyBadChecksum(t *testing.T) {
 			assert.Equal(t, tampered, after, "a corrupt legacy checkpoint must not be overwritten")
 		})
 	}
+}
+
+func TestUpdateAppliesAllChangesInOneWrite(t *testing.T) {
+	s, path := newTestStore(t)
+	require.NoError(t, s.Write(sampleCheckpoint()))
+
+	require.NoError(t, s.Update(func(cp *api.Checkpoint) error {
+		cp.PreparedClaims = append(cp.PreparedClaims, api.PreparedClaim{UID: "uid-2"}, api.PreparedClaim{UID: "uid-3"})
+		cp.PreparedClaims = cp.PreparedClaims[1:]
+		return nil
+	}))
+	got, err := s.Read()
+	require.NoError(t, err)
+	assert.Equal(t, []api.PreparedClaim{{UID: "uid-2"}, {UID: "uid-3"}}, got.PreparedClaims)
+
+	before, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.ErrorContains(t, s.Update(func(cp *api.Checkpoint) error {
+		cp.PreparedClaims = nil
+		return errors.New("prepare failed")
+	}), "prepare failed")
+	after, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, before, after, "a failed update must not write")
+}
+
+func TestReadSeesChangesFromOtherWriters(t *testing.T) {
+	s, path := newTestStore(t)
+	require.NoError(t, s.Write(sampleCheckpoint()))
+	_, err := s.Read()
+	require.NoError(t, err)
+
+	other, err := NewStore(path, Options{Group: testGroup, DriverName: testDriver})
+	require.NoError(t, err)
+	require.NoError(t, other.Write(&api.Checkpoint{NodeBootID: "boot-2"}))
+
+	got, err := s.Read()
+	require.NoError(t, err)
+	assert.Equal(t, "boot-2", got.NodeBootID)
+	require.NoError(t, s.Update(func(cp *api.Checkpoint) error {
+		assert.Equal(t, "boot-2", cp.NodeBootID)
+		return nil
+	}))
 }

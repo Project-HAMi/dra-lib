@@ -77,6 +77,9 @@ func NewStore(path string, opts Options) (*Store, error) {
 // Read returns the checkpoint. A missing file is an empty checkpoint. A
 // checkpoint in the legacy kubelet checkpointmanager format is migrated and
 // written back in the current format.
+//
+// The store keeps no cache: every Read and Update reads the file, so the
+// caller only needs to hold its own lock around them.
 func (s *Store) Read() (*api.Checkpoint, error) {
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -97,6 +100,20 @@ func (s *Store) Read() (*api.Checkpoint, error) {
 		return nil, fmt.Errorf("checkpoint %s has driverName %q, expected %q", s.path, checkpoint.DriverName, s.driverName)
 	}
 	return checkpoint, nil
+}
+
+// Update reads the checkpoint, applies mutate and writes the result once, so a
+// driver can record all claims of one kubelet call with one write. Nothing is
+// written if mutate returns an error.
+func (s *Store) Update(mutate func(*api.Checkpoint) error) error {
+	checkpoint, err := s.Read()
+	if err != nil {
+		return err
+	}
+	if err := mutate(checkpoint); err != nil {
+		return err
+	}
+	return s.Write(checkpoint)
 }
 
 // Write atomically replaces the checkpoint file: it writes a temp file in the
