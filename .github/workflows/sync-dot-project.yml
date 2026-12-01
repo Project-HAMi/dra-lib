@@ -1,0 +1,23 @@
+name: Sync Dot-Project
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Log the proposed diff without opening a PR
+        default: "true"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: fishman/sync-dot-project@485b7a7ec196b101916167f70832526b8635d9d0 # master, no release yet
+        with:
+          config: sync-dot-project.yml
+          dry-run: ${{ inputs.dry-run || 'true' }}
