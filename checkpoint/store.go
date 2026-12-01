@@ -117,8 +117,8 @@ func (s *Store) Update(mutate func(*api.Checkpoint) error) error {
 }
 
 // Write atomically replaces the checkpoint file: it writes a temp file in the
-// same directory, syncs it and renames it over the checkpoint. An empty
-// DriverName is set to the store's driver.
+// same directory, syncs it, renames it over the checkpoint and syncs the
+// directory. An empty DriverName is set to the store's driver.
 func (s *Store) Write(checkpoint *api.Checkpoint) (err error) {
 	switch checkpoint.DriverName {
 	case "":
@@ -152,5 +152,24 @@ func (s *Store) Write(checkpoint *api.Checkpoint) (err error) {
 	if err := os.Rename(tmp.Name(), s.path); err != nil {
 		return fmt.Errorf("rename %s to %s: %w", tmp.Name(), s.path, err)
 	}
+	// The new content is visible now; an error here means the rename may
+	// not survive a power loss.
+	if err := syncDir(dir); err != nil {
+		return fmt.Errorf("sync directory %s: %w", dir, err)
+	}
 	return nil
+}
+
+// syncDir fsyncs a directory so a rename in it is durable. A variable so
+// tests can observe it.
+var syncDir = func(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	if err := d.Sync(); err != nil {
+		_ = d.Close()
+		return err
+	}
+	return d.Close()
 }

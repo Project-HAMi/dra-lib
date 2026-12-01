@@ -351,3 +351,22 @@ func TestReadSeesChangesFromOtherWriters(t *testing.T) {
 		return nil
 	}))
 }
+
+func TestWriteSyncsDirectoryAfterRename(t *testing.T) {
+	s, path := newTestStore(t)
+	var synced []string
+	orig := syncDir
+	t.Cleanup(func() { syncDir = orig })
+	syncDir = func(dir string) error {
+		data, err := os.ReadFile(path)
+		require.NoError(t, err, "the directory is synced after the rename")
+		assert.Contains(t, string(data), `"driverName":"`+testDriver+`"`)
+		synced = append(synced, dir)
+		return orig(dir)
+	}
+	require.NoError(t, s.Write(sampleCheckpoint()))
+	assert.Equal(t, []string{filepath.Dir(path)}, synced)
+
+	syncDir = func(string) error { return errors.New("injected sync failure") }
+	assert.ErrorContains(t, s.Write(sampleCheckpoint()), "injected sync failure")
+}
