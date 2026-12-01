@@ -7,6 +7,18 @@ needs a new checkpoint API version (with conversion), not just a new release.
 
 ## [Unreleased]
 
+### Added
+
+- `api/checkpoint/v1`: the state of the NVIDIA GPU and ComputeDomain kubelet
+  plugins of dra-driver-nvidia-gpu that v1 could not hold: `Device.ShareID` and
+  `Device.Metadata`; per NVIDIA device group `timeSliceApplied`, `mpsApplied`,
+  `computeDomain` and `type`; `pciBusID` and `id` of NVIDIA devices and
+  `parentPCIBusID` of MIG partitions; `PrepareAborted` claims with `abortedAt`.
+  All optional, so existing v1 files stay valid.
+- `checkpoint`: the legacy reader reads the checkpointmanager layouts of both
+  NVIDIA plugins, including the ComputeDomain V1+V2, V1 only and 25.3.0-rc.2
+  layouts.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added
