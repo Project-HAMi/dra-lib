@@ -92,6 +92,20 @@ type Device struct {
 	// +optional
 	// +listType=atomic
 	CDIDeviceIDs []string `json:"cdiDeviceIDs,omitempty"`
+	// ShareID identifies the share of a device that several claims share.
+	// +optional
+	ShareID *types.UID `json:"shareID,omitempty"`
+	// Metadata is the device metadata the driver returned to the kubelet.
+	// +optional
+	Metadata *DeviceMetadata `json:"metadata,omitempty"`
+}
+
+// DeviceMetadata mirrors the kubelet DRA API's device metadata.
+type DeviceMetadata struct {
+	// +optional
+	Attributes map[string]resourcev1.DeviceAttribute `json:"attributes,omitempty"`
+	// +optional
+	NetworkData *resourcev1.NetworkDeviceData `json:"networkData,omitempty"`
 }
 
 // +k8s:deepcopy-gen=false
@@ -202,6 +216,14 @@ type NVIDIAClaim struct {
 type NVIDIADeviceGroup struct {
 	// +optional
 	MPSControlDaemonID string `json:"mpsControlDaemonID,omitempty"`
+	// MPSApplied records whether MPS was applied to the group. Unset in
+	// checkpoints that predate it.
+	// +optional
+	MPSApplied *bool `json:"mpsApplied,omitempty"`
+	// TimeSliceApplied records whether time-slicing was applied to the group.
+	// Unset in checkpoints that predate it, which implied time-slicing.
+	// +optional
+	TimeSliceApplied *bool `json:"timeSliceApplied,omitempty"`
 }
 
 type NVIDIADeviceType string
@@ -219,6 +241,9 @@ type NVIDIADevice struct {
 	// UUID is the GPU UUID of gpu and vfio devices.
 	// +optional
 	UUID string `json:"uuid,omitempty"`
+	// PCIBusID is the PCI bus ID of vfio devices.
+	// +optional
+	PCIBusID string `json:"pciBusID,omitempty"`
 }
 
 // NVIDIAPartition holds the MIG device identity of a hard partition.
@@ -227,4 +252,7 @@ type NVIDIAPartition struct {
 	GIID        int32  `json:"giID"`
 	CIID        int32  `json:"ciID"`
 	MIGUUID     string `json:"migUUID"`
+	// ParentPCIBusID is the PCI bus ID of the parent GPU.
+	// +optional
+	ParentPCIBusID string `json:"parentPCIBusID,omitempty"`
 }

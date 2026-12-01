@@ -90,12 +90,16 @@ type legacyClaim struct {
 					CIID        int32  `json:"ciId"`
 					MIGUUID     string `json:"migUUID"`
 					ParentUUID  string `json:"parentUUID"`
+					// ParentPCIBusID postdates the first NVIDIA checkpoints.
+					ParentPCIBusID string `json:"parentPCIBusID"`
 				} `json:"concrete"`
 				Device legacyDevice `json:"device"`
 			} `json:"mig"`
 		} `json:"devices"`
 		ConfigState struct {
 			MPSControlDaemonID string `json:"mpsControlDaemonID"`
+			MPSApplied         *bool  `json:"mpsApplied"`
+			TimeSliceApplied   *bool  `json:"timeSliceApplied"`
 		} `json:"configState"`
 	} `json:"preparedDevices"`
 	Name      string `json:"name"`
@@ -104,7 +108,8 @@ type legacyClaim struct {
 
 type legacyUUIDDevice struct {
 	Info *struct {
-		UUID string `json:"uuid"`
+		UUID     string `json:"uuid"`
+		PCIBusID string `json:"pciBusID"`
 	} `json:"info"`
 	Device legacyDevice `json:"device"`
 }
@@ -116,6 +121,19 @@ type legacyDevice struct {
 	PoolName     string
 	DeviceName   string
 	CDIDeviceIDs []string
+	ShareID      *types.UID
+	Metadata     *struct {
+		Attributes  map[string]resourcev1.DeviceAttribute
+		NetworkData *resourcev1.NetworkDeviceData
+	}
+}
+
+func (d legacyDevice) toAPI() api.Device {
+	device := api.Device{Requests: d.Requests, PoolName: d.PoolName, DeviceName: d.DeviceName, CDIDeviceIDs: d.CDIDeviceIDs, ShareID: d.ShareID}
+	if d.Metadata != nil {
+		device.Metadata = &api.DeviceMetadata{Attributes: d.Metadata.Attributes, NetworkData: d.Metadata.NetworkData}
+	}
+	return device
 }
 
 func isLegacy(data []byte) bool {
@@ -253,7 +271,11 @@ func legacyClaimToAPI(uid string, c legacyClaim, v1 bool) api.PreparedClaim {
 			claim.NVIDIA = &api.NVIDIAClaim{}
 		}
 		index := int32(len(claim.NVIDIA.Groups))
-		claim.NVIDIA.Groups = append(claim.NVIDIA.Groups, api.NVIDIADeviceGroup{MPSControlDaemonID: group.ConfigState.MPSControlDaemonID})
+		claim.NVIDIA.Groups = append(claim.NVIDIA.Groups, api.NVIDIADeviceGroup{
+			MPSControlDaemonID: group.ConfigState.MPSControlDaemonID,
+			MPSApplied:         group.ConfigState.MPSApplied,
+			TimeSliceApplied:   group.ConfigState.TimeSliceApplied,
+		})
 		for _, d := range group.Devices {
 			nvidia := &api.NVIDIADevice{Group: index}
 			device := api.PreparedDevice{NVIDIA: nvidia}
@@ -261,8 +283,9 @@ func legacyClaimToAPI(uid string, c legacyClaim, v1 bool) api.PreparedClaim {
 				nvidia.Type = t
 				if u.Info != nil {
 					nvidia.UUID = u.Info.UUID
+					nvidia.PCIBusID = u.Info.PCIBusID
 				}
-				device.Device = api.Device(u.Device)
+				device.Device = u.Device.toAPI()
 			}
 			switch {
 			case d.HAMiGPU != nil:
@@ -274,11 +297,11 @@ func legacyClaimToAPI(uid string, c legacyClaim, v1 bool) api.PreparedClaim {
 				uuidDevice(api.NVIDIADeviceTypeVFIO, d.VFIO)
 			case d.MIG != nil:
 				nvidia.Type = api.NVIDIADeviceTypeMIG
-				device.Device = api.Device(d.MIG.Device)
+				device.Device = d.MIG.Device.toAPI()
 				device.Partition = &api.Partition{Type: api.PartitionTypeHard}
 				if m := d.MIG.Concrete; m != nil {
 					device.Partition.ParentDevice = m.ParentUUID
-					device.Partition.NVIDIA = &api.NVIDIAPartition{ParentMinor: m.ParentMinor, GIID: m.GIID, CIID: m.CIID, MIGUUID: m.MIGUUID}
+					device.Partition.NVIDIA = &api.NVIDIAPartition{ParentMinor: m.ParentMinor, GIID: m.GIID, CIID: m.CIID, MIGUUID: m.MIGUUID, ParentPCIBusID: m.ParentPCIBusID}
 				}
 			}
 			claim.Devices = append(claim.Devices, device)
