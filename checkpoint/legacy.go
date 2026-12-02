@@ -240,7 +240,7 @@ func (s *Store[N, C, D]) readExtensionLegacy(data []byte) (*Checkpoint[N, C, D],
 }
 
 func readLegacy(data []byte) (*api.Checkpoint, error) {
-	if err := verifyLegacyChecksums(data); err != nil {
+	if err := VerifyLegacyChecksums(data); err != nil {
 		return nil, err
 	}
 	var file legacyFile
@@ -425,10 +425,12 @@ func appendLegacyGroup(claim *api.PreparedClaim, group *legacyGroup) {
 	}
 }
 
-// verifyLegacyChecksums checks the checksums the checkpointmanager stored.
-// Each covers the compact JSON of its object with the checksum set to 0; the
-// top-level one excludes the separately checksummed v2 section.
-func verifyLegacyChecksums(data []byte) error {
+// VerifyLegacyChecksums checks the checksums the kubelet checkpointmanager
+// stored in a legacy checkpoint. Each covers the compact JSON of its object
+// with the checksum set to 0; the top-level one excludes the separately
+// checksummed v2 section. Extension.Legacy readers call it before trusting
+// the data.
+func VerifyLegacyChecksums(data []byte) error {
 	var compact bytes.Buffer
 	if err := json.Compact(&compact, data); err != nil {
 		return err

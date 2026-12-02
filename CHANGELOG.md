@@ -29,6 +29,8 @@ needs a new checkpoint API version (with conversion), not just a new release.
 - `api/checkpoint/v2`: the v2 types and `ConvertFromV1`.
 - `checkpoint`: `Extension`, `Codec`, `JSONCodec`, `RawPayloads`, `None`,
   `ErrNotThisLayout`.
+- `checkpoint.VerifyLegacyChecksums`, for a driver's `Extension.Legacy`
+  readers to check a checkpointmanager file before reading it.
 - `checkpoint/checkpointtest`: `FuzzExtension`, for drivers to fuzz their
   extension's codecs, migrations and legacy readers from their fixtures.
 

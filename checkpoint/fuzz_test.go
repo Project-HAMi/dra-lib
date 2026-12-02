@@ -148,7 +148,7 @@ func FuzzLegacy(f *testing.F) {
 		if err := os.WriteFile(s.path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		verifyErr := verifyLegacyChecksums(data)
+		verifyErr := VerifyLegacyChecksums(data)
 		if _, err := s.Read(); err != nil {
 			after, readErr := os.ReadFile(s.path)
 			if readErr != nil || !bytes.Equal(after, data) {
