@@ -7,7 +7,37 @@ needs a new checkpoint API version (with conversion), not just a new release.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the store writes `api/checkpoint/v2` and is generic over a
+  driver extension: `NewStore[N, C, D]`, `Options[N, C, D]`,
+  `Checkpoint[N, C, D]`. The core is the KEP set v2 (4381, 4817, 5075, 5304):
+  claims with status and lifecycle, the kubelet device reference with
+  `shareID` and `metadata`, CDI edits. Driver-only state is the typed payload
+  of the driver's extension at node, claim and device level, with its own
+  name, schema version, codecs, forward-only migrations and legacy readers.
+  A store without an extension (`None`) keeps only the core.
+- v1 files are read and converted to v2 (`v2.ConvertFromV1`): the vendor
+  sections become payloads of extension version 1, keeping their v1 JSON.
+  Nothing writes v1 again. A newer core or extension version, another
+  extension, or payloads the store cannot decode are refused and the file is
+  left alone.
+- `FuzzDecodeV1` is `FuzzDecode` and reads v1 and v2.
+
 ### Added
+
+- `api/checkpoint/v2`: the v2 types and `ConvertFromV1`.
+- `checkpoint`: `Extension`, `Codec`, `JSONCodec`, `RawPayloads`, `None`,
+  `ErrNotThisLayout`.
+- `checkpoint/checkpointtest`: `FuzzExtension`, for drivers to fuzz their
+  extension's codecs, migrations and legacy readers from their fixtures.
+
+### Open questions
+
+- Strict decoding: the core decoder and `JSONCodec` still ignore unknown
+  fields (`Strict: false`), as in v0.1.0. Version checks refuse newer schemas;
+  whether unknown fields within a known version should also be refused is
+  undecided.
 
 - `api/checkpoint/v1`: the state of the NVIDIA GPU and ComputeDomain kubelet
   plugins of dra-driver-nvidia-gpu that v1 could not hold: `Device.ShareID` and
