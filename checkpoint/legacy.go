@@ -42,6 +42,7 @@ import (
 	cdispec "tags.cncf.io/container-device-interface/specs-go"
 
 	api "github.com/Project-HAMi/dra-lib/api/checkpoint/v1"
+	apiv2 "github.com/Project-HAMi/dra-lib/api/checkpoint/v2"
 )
 
 // legacyFile is the union of the checksum-wrapped JSON layouts that DRA
@@ -181,18 +182,61 @@ func isLegacy(data []byte) bool {
 }
 
 // migrateLegacy converts a legacy checkpoint and writes it in the current
-// format. A legacy file with a bad checksum is an error and is not modified.
-func (s *Store) migrateLegacy(data []byte) (*api.Checkpoint, error) {
-	checkpoint, err := readLegacy(data)
+// format. The extension's own legacy readers go first; the built-in reader
+// converts through v1. A legacy file with a bad checksum is an error and is
+// not modified.
+func (s *Store[N, C, D]) migrateLegacy(data []byte) (*Checkpoint[N, C, D], error) {
+	cp, err := s.readExtensionLegacy(data)
 	if err != nil {
 		return nil, fmt.Errorf("read legacy checkpoint %s: %w", s.path, err)
 	}
-	checkpoint.DriverName = s.driverName
-	klog.Warningf("Checkpoint %s is in the legacy kubelet checkpointmanager format, which is deprecated and will be removed in a future version; migrating it to %s/%s.", s.path, s.gvk.Group, "v1")
-	if err := s.Write(checkpoint); err != nil {
+	if cp == nil {
+		old, err := readLegacy(data)
+		if err != nil {
+			return nil, fmt.Errorf("read legacy checkpoint %s: %w", s.path, err)
+		}
+		core, err := s.fromV1(old)
+		if err != nil {
+			return nil, fmt.Errorf("read legacy checkpoint %s: %w", s.path, err)
+		}
+		if cp, err = s.typed(core); err != nil {
+			return nil, fmt.Errorf("read legacy checkpoint %s: %w", s.path, err)
+		}
+	}
+	if cp.Core == nil {
+		cp.Core = &apiv2.Checkpoint{}
+	}
+	cp.Core.DriverName = s.driverName
+	klog.Warningf("Checkpoint %s is in the legacy kubelet checkpointmanager format, which is deprecated and will be removed in a future version; migrating it to %s/%s.", s.path, s.group, apiv2.Version)
+	if err := s.Write(cp); err != nil {
 		return nil, err
 	}
-	return checkpoint, nil
+	return cp, nil
+}
+
+// readExtensionLegacy tries the extension's legacy readers in order. It
+// returns nil if none recognises the data.
+func (s *Store[N, C, D]) readExtensionLegacy(data []byte) (*Checkpoint[N, C, D], error) {
+	if s.ext == nil {
+		return nil, nil
+	}
+	for _, read := range s.ext.Legacy {
+		cp, err := read(data)
+		if errors.Is(err, ErrNotThisLayout) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if cp.Claims == nil {
+			cp.Claims = map[types.UID]*C{}
+		}
+		if cp.Devices == nil {
+			cp.Devices = map[types.UID][]*D{}
+		}
+		return cp, nil
+	}
+	return nil, nil
 }
 
 func readLegacy(data []byte) (*api.Checkpoint, error) {

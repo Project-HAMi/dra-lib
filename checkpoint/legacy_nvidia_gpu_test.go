@@ -17,11 +17,8 @@ limitations under the License.
 package checkpoint
 
 import (
-	"os"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/utils/ptr"
 
@@ -71,24 +68,8 @@ func TestReadMigratesNVIDIAGPU(t *testing.T) {
 	started := api.PreparedClaim{UID: "claim-uid-2", Name: "claim-2", Namespace: "team-a", State: api.PrepareStateStarted, Status: nvidiaGPUClaim().Status}
 	oldest := nvidiaGPUClaim()
 	oldest.Name, oldest.Namespace = "", ""
-	for fixture, want := range map[string]*api.Checkpoint{
+	testMigratesLegacy(t, map[string]*api.Checkpoint{
 		"testdata/legacy-nvidia-gpu.json":    {DriverName: testDriver, NodeBootID: "boot-id-1", PreparedClaims: []api.PreparedClaim{nvidiaGPUClaim(), started}},
 		"testdata/legacy-nvidia-gpu-v1.json": {DriverName: testDriver, PreparedClaims: []api.PreparedClaim{oldest}},
-	} {
-		t.Run(fixture, func(t *testing.T) {
-			legacy, err := os.ReadFile(fixture)
-			require.NoError(t, err)
-			s, path := newTestStore(t)
-			require.NoError(t, os.WriteFile(path, legacy, 0o600))
-
-			got, err := s.Read()
-			require.NoError(t, err)
-			assert.Equal(t, want, got)
-
-			// What was migrated is what the store reads back.
-			again, err := s.Read()
-			require.NoError(t, err)
-			assert.Equal(t, want, again)
-		})
-	}
+	})
 }

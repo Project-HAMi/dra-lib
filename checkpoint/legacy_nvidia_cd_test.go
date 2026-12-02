@@ -17,12 +17,9 @@ limitations under the License.
 package checkpoint
 
 import (
-	"os"
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	resourcev1 "k8s.io/api/resource/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
@@ -73,24 +70,9 @@ func TestReadMigratesNVIDIAComputeDomain(t *testing.T) {
 
 	v1 := nvidiaCDClaim()
 	v1.Name, v1.Namespace = "", ""
-	for fixture, want := range map[string]*api.Checkpoint{
+	testMigratesLegacy(t, map[string]*api.Checkpoint{
 		"testdata/legacy-nvidia-cd.json":         {DriverName: testDriver, NodeBootID: "boot-id-1", PreparedClaims: []api.PreparedClaim{nvidiaCDClaim(), started, aborted}},
 		"testdata/legacy-nvidia-cd-v1.json":      {DriverName: testDriver, PreparedClaims: []api.PreparedClaim{v1}},
 		"testdata/legacy-nvidia-cd-2503rc2.json": {DriverName: testDriver, PreparedClaims: []api.PreparedClaim{rc2}},
-	} {
-		t.Run(fixture, func(t *testing.T) {
-			legacy, err := os.ReadFile(fixture)
-			require.NoError(t, err)
-			s, path := newTestStore(t)
-			require.NoError(t, os.WriteFile(path, legacy, 0o600))
-
-			got, err := s.Read()
-			require.NoError(t, err)
-			assert.Equal(t, want, got)
-
-			again, err := s.Read()
-			require.NoError(t, err)
-			assert.Equal(t, want, again)
-		})
-	}
+	})
 }
