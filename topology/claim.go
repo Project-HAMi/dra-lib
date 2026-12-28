@@ -38,19 +38,20 @@ type AffinityTier struct {
 }
 
 // DefaultAffinityTiers returns the standard vendor-neutral multi-card affinity
-// fallback hierarchy from fastest to broadest:
+// fallback hierarchy for s's domain from fastest to broadest:
 //
-//  1. topology.hami.io/interconnectDomain (NVSwitch/NVLink, HCCS, MetaXLink, xGMI)
-//  2. topology.hami.io/pcieSwitch         (same PCIe switch P2P)
-//  3. resource.kubernetes.io/pcieRoot     (same PCIe Root Complex)
-//  4. resource.kubernetes.io/numaNode     (same NUMA node)
+//  1. <domain>/interconnectDomain     (NVSwitch/NVLink, HCCS, MetaXLink, xGMI)
+//  2. <domain>/pcieSwitch             (same PCIe switch P2P)
+//  3. resource.kubernetes.io/pcieRoot (same PCIe Root Complex)
+//  4. resource.kubernetes.io/numaNode (same NUMA node)
 //
 // Pass includeUnconstrained=true to append a final fallback tier without any
 // MatchAttribute constraint so workloads can still schedule across topologies.
-func DefaultAffinityTiers(includeUnconstrained bool) []AffinityTier {
+func (s Schema) DefaultAffinityTiers(includeUnconstrained bool) []AffinityTier {
+	s = s.resolved()
 	tiers := []AffinityTier{
-		{Name: "interconnect", MatchAttribute: FullyQualified(AttrInterconnectDomain)},
-		{Name: "pcie-switch", MatchAttribute: FullyQualified(AttrPCIeSwitch)},
+		{Name: "interconnect", MatchAttribute: FullyQualified(s.InterconnectDomain())},
+		{Name: "pcie-switch", MatchAttribute: FullyQualified(s.PCIeSwitch())},
 		{Name: "pcie-root", MatchAttribute: FullyQualified(AttrPCIeRoot)},
 		{Name: "numa", MatchAttribute: FullyQualified(AttrNUMANode)},
 	}
@@ -58,6 +59,11 @@ func DefaultAffinityTiers(includeUnconstrained bool) []AffinityTier {
 		tiers = append(tiers, AffinityTier{Name: "any"})
 	}
 	return tiers
+}
+
+// DefaultAffinityTiers returns DefaultSchema().DefaultAffinityTiers(includeUnconstrained).
+func DefaultAffinityTiers(includeUnconstrained bool) []AffinityTier {
+	return defaultSchema.DefaultAffinityTiers(includeUnconstrained)
 }
 
 // MatchConstraint builds a DRA DeviceConstraint requiring all devices in the
@@ -150,32 +156,51 @@ func CELHasAttribute(attr resourcev1.QualifiedName) string {
 }
 
 // CELHasInterconnect returns a CEL expression matching devices that participate
-// in a high-speed intra-node interconnect domain (NVLink/NVSwitch, HCCS,
-// MetaXLink, xGMI, etc.).
-func CELHasInterconnect() string {
-	return CELHasAttribute(AttrInterconnectDomain)
+// in a high-speed intra-node interconnect domain under s's domain.
+func (s Schema) CELHasInterconnect() string {
+	return CELHasAttribute(s.InterconnectDomain())
 }
 
 // CELHasFabric returns a CEL expression matching devices that belong to a
-// multi-node high-speed fabric / supernode domain.
-func CELHasFabric() string {
-	return CELHasAttribute(AttrFabricDomain)
+// multi-node high-speed fabric / supernode domain under s's domain.
+func (s Schema) CELHasFabric() string {
+	return CELHasAttribute(s.FabricDomain())
 }
 
 // CELInterconnectTypes returns a CEL expression matching devices whose
-// topology.hami.io/interconnectType is one of types.
-func CELInterconnectTypes(types ...string) string {
-	return celStringIn(AttrInterconnectType, types)
+// <domain>/interconnectType is one of types.
+func (s Schema) CELInterconnectTypes(types ...string) string {
+	return celStringIn(s.InterconnectType(), types)
 }
 
 // CELPartitionTypes returns a CEL expression matching devices whose
-// topology.hami.io/partitionType is one of types.
-func CELPartitionTypes(types ...PartitionType) string {
+// <domain>/partitionType is one of types.
+func (s Schema) CELPartitionTypes(types ...PartitionType) string {
 	vals := make([]string, len(types))
-	for i, pt := range types {
-		vals[i] = string(pt)
+	for i, t := range types {
+		vals[i] = string(t)
 	}
-	return celStringIn(AttrPartitionType, vals)
+	return celStringIn(s.PartitionType(), vals)
+}
+
+// CELHasInterconnect returns DefaultSchema().CELHasInterconnect().
+func CELHasInterconnect() string {
+	return defaultSchema.CELHasInterconnect()
+}
+
+// CELHasFabric returns DefaultSchema().CELHasFabric().
+func CELHasFabric() string {
+	return defaultSchema.CELHasFabric()
+}
+
+// CELInterconnectTypes returns DefaultSchema().CELInterconnectTypes(types...).
+func CELInterconnectTypes(types ...string) string {
+	return defaultSchema.CELInterconnectTypes(types...)
+}
+
+// CELPartitionTypes returns DefaultSchema().CELPartitionTypes(types...).
+func CELPartitionTypes(types ...PartitionType) string {
+	return defaultSchema.CELPartitionTypes(types...)
 }
 
 func celStringIn(attr resourcev1.QualifiedName, values []string) string {

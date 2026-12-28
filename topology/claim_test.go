@@ -138,3 +138,24 @@ func TestCELHelpers(t *testing.T) {
 		assert.Panics(t, func() { CELHasAttribute(bad) }, "CELHasAttribute(%q) must panic", bad)
 	}
 }
+
+func TestCustomSchemaClaimAndCEL(t *testing.T) {
+	schema, err := NewSchema("topology.example.com")
+	require.NoError(t, err)
+
+	tiers := schema.DefaultAffinityTiers(false)
+	require.Len(t, tiers, 4)
+	assert.Equal(t, resourcev1.FullyQualifiedName("topology.example.com/interconnectDomain"), tiers[0].MatchAttribute)
+	assert.Equal(t, resourcev1.FullyQualifiedName("topology.example.com/pcieSwitch"), tiers[1].MatchAttribute)
+	assert.Equal(t, FullyQualified(AttrPCIeRoot), tiers[2].MatchAttribute)
+	assert.Equal(t, FullyQualified(AttrNUMANode), tiers[3].MatchAttribute)
+
+	assert.Equal(t,
+		`"interconnectDomain" in device.attributes["topology.example.com"]`,
+		schema.CELHasInterconnect(),
+	)
+	assert.Equal(t,
+		`"partitionType" in device.attributes["topology.example.com"] && device.attributes["topology.example.com"].partitionType == "exclusive"`,
+		schema.CELPartitionTypes(PartitionTypeExclusive),
+	)
+}

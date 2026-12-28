@@ -236,6 +236,52 @@ func TestFromAttributesAndValidateErrors(t *testing.T) {
 	t.Run("nil device rejected by ApplyTo", func(t *testing.T) {
 		assert.Error(t, (Info{}).ApplyTo(nil))
 	})
+
+	t.Run("nil map rejected by MergeInto", func(t *testing.T) {
+		assert.Error(t, (Info{}).MergeInto(nil))
+	})
+}
+
+func TestCustomSchemaReuse(t *testing.T) {
+	_, err := NewSchema("")
+	assert.Error(t, err)
+	_, err = NewSchema("Invalid.Example.Com")
+	assert.Error(t, err)
+	_, err = NewSchema(strings.Repeat("a", 64))
+	assert.Error(t, err)
+
+	schema, err := NewSchema("topology.example.com")
+	require.NoError(t, err)
+	assert.Equal(t, "topology.example.com", schema.Domain())
+
+	attrs := map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
+		"gpu.example.com/model": {StringValue: new("X100")},
+	}
+	info := Info{
+		PCIBusID:           "0000:41:00.0",
+		PCIeRoot:           "pci0000:40",
+		NUMANode:           new(int64(0)),
+		InterconnectDomain: "mesh-0",
+		InterconnectType:   "customlink",
+		PCIeSwitch:         "0000:40:01.0",
+		PartitionType:      PartitionTypeExclusive,
+	}
+
+	require.NoError(t, schema.MergeInto(attrs, info))
+	assert.Contains(t, attrs, resourcev1.QualifiedName("gpu.example.com/model"))
+	assert.Contains(t, attrs, resourcev1.QualifiedName("topology.example.com/interconnectDomain"))
+	assert.Contains(t, attrs, AttrPCIeRoot)
+	assert.NotContains(t, attrs, AttrInterconnectDomain)
+
+	require.NoError(t, schema.ValidateAttributes(attrs))
+
+	got, err := schema.FromAttributes(attrs)
+	require.NoError(t, err)
+	assert.Equal(t, info, got)
+
+	// Invalid hyphenated key under the custom schema domain must be caught.
+	attrs["topology.example.com/interconnect-domain"] = resourcev1.DeviceAttribute{StringValue: new("bad")}
+	assert.Error(t, schema.ValidateAttributes(attrs))
 }
 
 func TestNormalizePCIBusID(t *testing.T) {

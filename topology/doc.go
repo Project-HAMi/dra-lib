@@ -30,10 +30,15 @@ limitations under the License.
 //   - resource.kubernetes.io/* — standard Kubernetes attributes (pcieRoot,
 //     pciBusID, numaNode), referenced as constants so drivers can keep using
 //     k8s.io/dynamic-resource-allocation/deviceattribute for sysfs discovery.
-//   - topology.hami.io/* — vendor-neutral accelerator topology and partitioning
-//     attributes (fabricDomain, interconnectDomain, interconnectType,
-//     pcieSwitch, physicalDevice, partitionType) covering NVLink/NVSwitch,
-//     Ascend HCCS, MetaX MetaXLink, AMD xGMI, and PCIe switch hierarchies.
+//   - <domain>/* (defaulting to topology.hami.io/*) — vendor-neutral
+//     accelerator topology and partitioning attributes (fabricDomain,
+//     interconnectDomain, interconnectType, pcieSwitch, physicalDevice,
+//     partitionType) covering NVLink/NVSwitch, Ascend HCCS, MetaX MetaXLink,
+//     AMD xGMI, and PCIe switch hierarchies.
+//
+// Like the checkpoint package's configurable API group, drivers outside the
+// HAMi namespace can construct a custom Schema via NewSchema("topology.example.com")
+// and reuse all validation, attribute merging, and claim-building helpers.
 //
 // All attribute identifiers follow Kubernetes DRA validation rules: DNS
 // subdomain (<= 63 chars) + "/" + C identifier (<= 32 chars, camelCase, no
